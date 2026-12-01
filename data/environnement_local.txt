@@ -1,0 +1,13 @@
+date          : 2026-12-01 20:51
+systeme       : Ubuntu 22.04.5 LTS
+cpu           :  (4 coeurs)
+python        : Python 3.10.12
+pillow : Version: 9.0.1
+numpy : Version: 1.21.5
+matplotlib : Version: 3.5.1
+g++           : g++ (Ubuntu 12.3.0-1ubuntu1~22.04.3) 12.3.0
+vivado        : vivado v2024.2 (64-bit)
+xsim          : Vivado Simulator v2024.2.0
+SYSTEMC_HOME  : /home/whitehack/tools/systemc-2.3.3
+#define SYSTEMC_VERSION       20181013
+gpu local     : aucun (le GPU est utilise sur Colab)
