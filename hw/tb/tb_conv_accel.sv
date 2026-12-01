@@ -31,9 +31,12 @@ module tb_conv_accel;
 
     initial begin
         #50 rstn = 1;  repeat (5) @(posedge clk);
-        w[0]=27; w[1]=53; w[2]=65; w[3]=27; w[4]=154; w[5]=217; w[6]=29; w[7]=184; w[8]=252;   // exemple de l'enonce
-        fenetre;  $display("exemple enonce : resultat %0d (attendu 255), calcul en %0d cycles", m_tdata, cycles);
-        for (i = 0; i < 9; i = i + 1) w[i] = 100;  fenetre;                                    // fenetre plate -> 0
+        w[0]=27; w[1]=53; w[2]=65; w[3]=27; w[4]=154; w[5]=217; w[6]=29; w[7]=184; w[8]=252;   // exemple de l'enonce (sature)
+        fenetre;  $display("exemple enonce (sature)     : resultat %0d (attendu 255), calcul en %0d cycles", m_tdata, cycles);
+        for (i = 0; i < 9; i = i + 1) w[i] = 100;  fenetre;                                    // fenetre plate -> 0 (non sature)
+        $display("fenetre plate (non sature)  : resultat %0d (attendu 0), calcul en %0d cycles", m_tdata, cycles);
+        w[0]=10; w[1]=20; w[2]=35; w[3]=10; w[4]=20; w[5]=35; w[6]=10; w[7]=20; w[8]=35;       // gradient doux -> 100 (non sature)
+        fenetre;  $display("gradient doux (non sature)  : resultat %0d (attendu 100), calcul en %0d cycles", m_tdata, cycles);
         for (t = 0; t < 300; t = t + 1) begin                                                  // 300 fenetres aleatoires
             for (i = 0; i < 9; i = i + 1) w[i] = $random & 255;
             fenetre;
