@@ -13,3 +13,7 @@ gpu/sobel_gpu
 # Python
 __pycache__/
 *.pyc
+
+# Documents internes du groupe (pas dans le dépôt ni dans le ZIP)
+GUIDE_GROUPE.md
+readme_membre*.md
