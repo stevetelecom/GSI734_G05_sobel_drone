@@ -1,0 +1,15 @@
+# Vivado / xsim
+xsim.dir/
+*.wdb
+*.jou
+*.pb
+*.log
+hw/image.txt
+hw/resultat_hw.txt
+hw/resultat_hw_verilog.txt
+# Binaires compilés
+cpu/sobel_cpu
+gpu/sobel_gpu
+# Python
+__pycache__/
+*.pyc
