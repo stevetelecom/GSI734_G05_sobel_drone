@@ -7,6 +7,10 @@ xsim.dir/
 hw/image.txt
 hw/resultat_hw.txt
 hw/resultat_hw_verilog.txt
+resultat_hw.txt
+# Artefacts des scripts de simulation
+scripts/sim_build/
+hw/sim_build/
 # Binaires compilés
 cpu/sobel_cpu
 gpu/sobel_gpu
