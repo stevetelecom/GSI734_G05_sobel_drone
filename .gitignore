@@ -21,3 +21,7 @@ __pycache__/
 # Documents internes du groupe (pas dans le dépôt ni dans le ZIP)
 GUIDE_GROUPE.md
 readme_membre*.md
+
+# Resultats materiels a conserver dans le depot
+!data/resultat_hw.txt
+!data/hw.log
