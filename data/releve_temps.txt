@@ -1,6 +1,6 @@
 | Plateforme | Materiel / modele | Temps du noyau | Gain vs CPU |
 |---|---|---|---|
-| 1 - CPU (C++) | a consigner (Colab) | 15.15 us | x1 |
-| 2 - GPU (CUDA C++) | T4 ou A100 (Colab) | 27.43 us | x0.55 |
+| 1 - CPU (C++) | AMD EPYC 7B12 (Colab, 2 vCPU) | 15.15 us | x1 |
+| 2 - GPU (CUDA C++) | Tesla T4 (Colab) | 6.76 us | x2.24 |
 | 3 - Materiel (accelerateur seul) | simulation, 300 MHz | 609.61 us (182882 cycles) | x0.02 |
 | 3 - Materiel (total ecriture + calcul + lecture) | simulation, 300 MHz | 763.37 us (229010 cycles) | x0.02 |
