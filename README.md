@@ -44,12 +44,13 @@ source /chemin/vers/Vivado/2024.2/settings64.sh
 
 | Élément | Valeur utilisée |
 |---|---|
-| CPU Colab | AMD EPYC 7B12, 2 vCPU |
+| CPU Colab | AMD EPYC 7B12, 2 vCPU, 2,25 GHz base (fréquence non exposée par Colab) |
 | g++ Colab | 13.3.0 |
 | Python Colab | 3.13.18 |
 | Pillow / NumPy / Matplotlib | 11.3.0 / 2.4.6 / 3.10.0 |
-| GPU Colab | NVIDIA Tesla T4 (compute capability 7.5) |
+| GPU Colab | NVIDIA Tesla T4, 16 Go GDDR6, 2 560 cœurs CUDA, compute capability 7.5, 1,59 GHz boost, 70 W |
 | CUDA runtime | 13.0 (indiqué par le programme GPU) |
+| Pilote NVIDIA | relevé dans la cellule `nvidia-smi` du notebook GPU exécuté |
 | Type de session | Colab gratuit, accélérateur « GPU T4 » pour le notebook GPU, « Aucun » pour le notebook CPU |
 
 Le notebook GPU exige un runtime GPU. Sans GPU, sa deuxième cellule s'arrête avec un message explicite.
