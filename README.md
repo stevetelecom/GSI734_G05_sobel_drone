@@ -46,11 +46,12 @@ source /chemin/vers/Vivado/2024.2/settings64.sh
 |---|---|
 | CPU Colab | AMD EPYC 7B12, 2 vCPU, 2,25 GHz base (fréquence non exposée par Colab) |
 | g++ Colab | 13.3.0 |
-| Python Colab | 3.13.18 |
+| Python Colab (notebook CPU) | 3.13.18 |
+| Python Colab (notebook GPU) | 3.13.16 |
 | Pillow / NumPy / Matplotlib | 11.3.0 / 2.4.6 / 3.10.0 |
 | GPU Colab | NVIDIA Tesla T4, 16 Go GDDR6, 2 560 cœurs CUDA, compute capability 7.5, 1,59 GHz boost, 70 W |
-| CUDA runtime | 13.0 (indiqué par le programme GPU) |
-| Pilote NVIDIA | relevé dans la cellule `nvidia-smi` du notebook GPU exécuté |
+| CUDA | 13.0.88 (`nvcc` release 13.0, V13.0.88) |
+| Pilote NVIDIA | 580.82.07 |
 | Type de session | Colab gratuit, accélérateur « GPU T4 » pour le notebook GPU, « Aucun » pour le notebook CPU |
 
 Le notebook GPU exige un runtime GPU. Sans GPU, sa deuxième cellule s'arrête avec un message explicite.
@@ -93,6 +94,18 @@ GSI734_G05_sobel_drone/
 - puis une ligne par ligne de l'image, avec les valeurs de 0 à 255 séparées par des espaces.
 
 Les résultats utilisent le même format, avec les dimensions de sortie `62 62` (les bords ne sont pas traités : pas de padding). Les trois plateformes respectent cette convention.
+
+Chemins attendus par les scripts (tous relatifs à la racine du dépôt) :
+
+| Rôle | Chemin |
+|---|---|
+| Image d'entrée d'origine | `image/image_originale.jpg` |
+| Image convertie en texte | `data/image.txt` |
+| Résultat CPU | `data/resultat_cpu.txt` + `data/cpu.log` |
+| Résultat GPU | `data/resultat_gpu.txt` + `data/gpu.log` |
+| Résultat matériel | `data/resultat_hw.txt` + `data/hw.log` |
+| Comparaison et temps | `data/comparaison.txt`, `data/releve_temps.txt` |
+| Images de contours | `images/contours_cpu.png`, `images/contours_gpu.png`, `images/contours_hw.png` |
 
 ## 4. Ordre d'exécution
 
@@ -157,6 +170,32 @@ Les notebooks sont **autonomes** : ils écrivent eux-mêmes l'image, les scripts
 
 Le notebook GPU compile aussi le CPU sur la même image et affiche `CPU vs GPU : IDENTIQUE` : c'est la preuve d'identité exigée. C'est pour cela que son ZIP contient aussi `resultat_cpu.txt` et `cpu.log`.
 
+> **Pourquoi le notebook GPU affiche aussi des résultats CPU ?** Choisir l'accélérateur « GPU T4 » dans Colab ne supprime pas le processeur : le GPU est ajouté au runtime. Le notebook GPU exécute donc volontairement le CPU C++ puis le noyau CUDA sur la même image, afin de comparer les deux et de prouver l'identité bit à bit. Le notebook CPU, lui, s'exécute avec l'accélérateur « Aucun (CPU) ».
+
+#### 4.3.1 Télécharger les résultats depuis Colab (si l'affichage des cellules ne fonctionne pas)
+
+Il arrive que Colab n'affiche pas les sorties et montre le message :
+
+```text
+Impossible de charger les fichiers JavaScript requis pour l'affichage des éléments de sortie.
+Ceci peut être dû à l'expiration de votre connexion à votre compte Google ou au fait que
+votre navigateur n'autorise pas les cookies tiers. Veuillez actualiser la page.
+```
+
+C'est un problème d'**affichage** du navigateur (cookies tiers, session Google expirée), pas une erreur du code : les cellules ont bien tourné et les fichiers sont produits. Les résultats restent donc téléchargeables.
+
+**Méthode 1 — panneau Fichiers (recommandée, surtout pour le notebook CPU)**
+
+1. Exécuter **Exécution > Tout exécuter** et attendre la fin (les cellules peuvent rester visuellement vides) ;
+2. ouvrir le panneau **Fichiers** (icône dossier à gauche). Y figurent `contours.png`, `image.txt`, `resultat_cpu.txt` (ou `resultat_gpu.txt`), `cpu.log` (ou `gpu.log`) et l'archive `resultats_cpu.zip` / `resultats_gpu.zip` ;
+3. double-cliquer sur l'archive `resultats_cpu.zip` ou `resultats_gpu.zip` : Colab la télécharge ;
+4. si l'archive n'apparaît pas, télécharger les fichiers un par un : clic droit sur le fichier > **Télécharger** ;
+5. en cas de blocage, actualiser la page (`F5`), autoriser les cookies tiers pour `colab.research.google.com`, ou ouvrir Colab dans une fenêtre de navigation privée, puis relancer « Tout exécuter ».
+
+**Méthode 2 — télécharger le notebook exécuté (avec ses sorties)**
+
+**Fichier > Télécharger > Télécharger .ipynb**. Le fichier obtenu contient les sorties déjà calculées : il suffit de l'ouvrir dans Colab ou Jupyter pour les revoir, même si l'affichage direct a échoué.
+
 ### 4.4 Régénérer les notebooks
 
 ```bash
@@ -186,11 +225,18 @@ Voir `data/releve_temps.txt`. Valeurs de référence :
 | Plateforme | Matériel / modèle | Temps du noyau | Gain vs CPU |
 |---|---|---|---|
 | 1 - CPU (C++) | AMD EPYC 7B12 (Colab, 2 vCPU) | 15,15 µs | ×1 |
-| 2 - GPU (CUDA C++) | Tesla T4 (Colab) | 6,76 µs | ×2,24 |
+| 2 - GPU (CUDA C++) | Tesla T4 (Colab) | 48,19 µs | ×0,31 |
 | 3 - Matériel (accélérateur seul) | simulation, 300 MHz | 609,61 µs (182 882 cycles) | ×0,02 |
 | 3 - Matériel (total écriture + calcul + lecture) | simulation, 300 MHz | 763,37 µs (229 010 cycles) | ×0,02 |
 
-Lecture critique : l'image 64×64 (3 844 pixels de sortie) est trop petite pour saturer le GPU ; le temps GPU est dominé par le lancement du noyau et les transferts mémoire. Le GPU Tesla T4 est un accélérateur de centre de données (70 W) et ne représente pas la cible embarquée. L'accélérateur matériel, déterministe et séquentiel (une convolution à la fois), est plus lent sur ce petit format mais reste la cible réaliste pour un drone. Les mesures Colab varient d'une session à l'autre ; le CPU a été mesuré entre 15,15 µs et 18,85 µs selon les exécutions (une session chargée a donné 151,95 µs, valeur aberrante à écarter). Le rapport doit mentionner cette variabilité.
+**Lecture critique.** Sur cette image 64×64 (3 844 pixels de sortie), le GPU est **plus lent que le CPU** (48,19 µs contre 15,15 µs, soit ×0,31). Ce n'est pas une erreur de mesure : le temps du noyau est dominé par le lancement du noyau et les transferts mémoire, et 3 844 pixels ne suffisent pas à saturer les 2 560 cœurs du Tesla T4. Le GPU devient intéressant sur de grandes images ou un flux vidéo. Le Tesla T4 est de plus un accélérateur de centre de données (70 W) qui ne représente pas la cible embarquée d'un drone. L'accélérateur matériel, déterministe et séquentiel (une convolution à la fois), est plus lent sur ce petit format mais reste la cible réaliste pour l'embarqué.
+
+**Variabilité des mesures Colab.** Les temps dépendent de la session et de la charge de la machine :
+
+- CPU : 15,15 µs (notebook CPU), 18,85 µs (CPU mesuré dans la session GPU), et 151,95 µs lors d'une session très chargée (valeur aberrante, écartée) ;
+- GPU : 48,185 µs dans le notebook GPU soumis, 6,758 µs lors d'une autre session. Le notebook fait 100 répétitions après échauffement, mais l'ordonnancement Colab reste variable.
+
+Les valeurs officielles retenues sont celles des notebooks soumis : **CPU 15,15 µs** et **GPU 48,19 µs**. Le rapport doit mentionner cette variabilité et ne pas présenter un écart entre deux sessions comme un gain d'architecture.
 
 ## 6. Détails des plateformes
 
@@ -233,7 +279,8 @@ bash hw/run_unit.sh image   # image complète
 | `nvcc` absent en local | normal : le GPU s'exécute sur Colab ; `run_all.sh` conserve alors les résultats GPU du dépôt |
 | `xvlog` / `xelab` introuvables | Vivado n'est pas chargé : `source .../settings64.sh` |
 | Notebook GPU : « Activer un GPU » | choisir **Exécution > Modifier le type d'exécution > GPU T4** |
-| Notebook GPU : message JavaScript dans Colab | problème navigateur/cookies tiers, pas le code ; recharger, autoriser les cookies ou changer de navigateur |
+| Colab : « Impossible de charger les fichiers JavaScript requis pour l'affichage des éléments de sortie » | problème d'affichage du navigateur (cookies tiers ou session Google expirée), pas le code ; recharger, autoriser les cookies tiers, changer de navigateur, puis télécharger les résultats par le panneau **Fichiers** ou le notebook via **Fichier > Télécharger** (voir § 4.3.1) |
+| Résultats CPU/GPU invisibles dans Colab | les cellules ont quand même tourné : ouvrir le panneau **Fichiers**, télécharger `resultats_cpu.zip` / `resultats_gpu.zip` (voir § 4.3.1) |
 | `SystemC` introuvable | définir `SYSTEMC_HOME` et charger Vivado, ou utiliser le SystemC intégré à Vivado |
 | Résultat différent | vérifier la convention des bords `(L−2)×(H−2)`, l'indexation et la saturation |
 
