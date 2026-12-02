@@ -1,50 +1,70 @@
-// cpu_app.cpp : lit image.txt, fait glisser la fenetre 3x3, pilote le SoC, ecrit resultat_hw.txt
-#include "cpu_app.h"
+// cpu_app.cpp : application CPU en C++ (compilee par xsc, liee a SystemVerilog par DPI-C).
+// tb_top.sv appelle cpu_step() UNE FOIS PAR PERIODE, au front descendant : la fonction est une machine
+// d'etats qui lit 'done' et 'rdata', puis fixe les signaux du CPU (valables jusqu'au prochain appel).
+// Meme algorithme que la boucle : pour chaque fenetre -> 9 ecritures, start, attente de done, lecture.
+#include <svdpi.h>
 #include <fstream>
 #include <iostream>
 #include <vector>
 
-void cpu_app::run()
-{
-    long long cycles = 0, cyc_accel = 0;                    // cycles totaux / cycles start->done
-    cpu_we.write(SC_LOGIC_0); start.write(SC_LOGIC_0); fin.write(SC_LOGIC_0);
-    cpu_waddr.write(0); cpu_wdata.write(0); cpu_raddr.write(0);
+namespace {
+enum Etat { ATTENTE_RESET, STABILISATION, ECRITURE, DEMARRAGE, ARRET_START, ATTENTE_DONE, LECTURE, FINI };
+Etat etat = ATTENTE_RESET;
+bool debut = true;
+int compteur = 0, polls = 0, w = 0, h = 0, x = 1, y = 1, k = 0;
+std::vector<int> in, out;
+long long cycles = 0, cyc_accel = 0;                       // cycles totaux / cycles start->done
+int o_we = 0, o_waddr = 0, o_wdata = 0, o_start = 0, o_raddr = 0, o_fin = 0;   // sorties vers le RTL
 
-    while (rstn.read() != SC_LOGIC_1) wait();               // attend la fin du reset
-    for (int i = 0; i < 20; ++i) wait();                    // laisse les resets internes des FIFO se relacher
-
-    std::ifstream f("image.txt");                           // format : "L H" puis H lignes de L pixels
-    int w = 0, h = 0;
-    if (!(f >> w >> h)) { std::cerr << "image.txt illisible\n"; fin.write(SC_LOGIC_1); return; }
-    std::vector<int> in(w * h), out((w - 2) * (h - 2));
+bool charge_image() {                                      // format : "L H" puis H lignes de L pixels
+    std::ifstream f("image.txt");
+    if (!(f >> w >> h)) return false;
+    in.assign(w * h, 0);  out.assign((w - 2) * (h - 2), 0);
     for (auto& v : in) f >> v;
-
-    for (int y = 1; y < h - 1; ++y)
-        for (int x = 1; x < w - 1; ++x) {
-            for (int k = 0; k < 9; ++k) {                   // 1) les 9 pixels du voisinage -> memoire d'entree
-                cpu_we.write(SC_LOGIC_1);
-                cpu_waddr.write(sc_lv<4>(k));
-                cpu_wdata.write(sc_lv<8>(in[(y - 1 + k / 3) * w + (x - 1 + k % 3)]));
-                wait(); ++cycles;
-            }
-            cpu_we.write(SC_LOGIC_0);
-            start.write(SC_LOGIC_1); wait(); ++cycles;      // 2) impulsion de demarrage (1 cycle)
-            start.write(SC_LOGIC_0); wait(); ++cycles;      //    'done' de l'image precedente retombe ici
-            long long c0 = cycles;
-            while (done.read() != SC_LOGIC_1) { wait(); ++cycles; }   // 3) attend la fin de la convolution
-            cyc_accel += (cycles - c0) + 2;
-            cpu_raddr.write(0); wait(); wait(); wait(); cycles += 3;  // 4) lit le resultat (controleur D + RAM : 2 cycles de latence)
-            out[(y - 1) * (w - 2) + (x - 1)] = (int)cpu_rdata.read().to_uint();
+    return true;
+}
+void termine(bool ok) {                                    // ecrit resultat_hw.txt et leve 'fin'
+    if (ok) {
+        std::ofstream o("resultat_hw.txt");                // meme format que CPU et GPU
+        o << w - 2 << " " << h - 2 << "\n";
+        for (int j = 0; j < h - 2; ++j) {
+            for (int i = 0; i < w - 2; ++i) o << out[j * (w - 2) + i] << (i < w - 3 ? " " : "");
+            o << "\n";
         }
-
-    std::ofstream o("resultat_hw.txt");                     // 5) meme format que CPU et GPU
-    o << w - 2 << " " << h - 2 << "\n";
-    for (int y = 0; y < h - 2; ++y) {
-        for (int x = 0; x < w - 2; ++x) o << out[y * (w - 2) + x] << (x < w - 3 ? " " : "");
-        o << "\n";
+        std::cout << "CYCLES_TOTAL " << cycles << "\nCYCLES_ACCEL " << cyc_accel << std::endl;
     }
-    o.close();
-    std::cout << "CYCLES_TOTAL " << cycles << "\nCYCLES_ACCEL " << cyc_accel << std::endl;
-    fin.write(SC_LOGIC_1);                                  // previent tb.sv : fin de simulation
-    wait();
+    o_fin = 1;  etat = FINI;
+}
+void ecrit_pixel() {                                       // 1 des 9 pixels du voisinage -> memoire d'entree
+    if (k == 0 && x == 1) std::cout << "[cpu_app] ligne " << y << "/" << h - 2 << "  cycles=" << cycles << std::endl;
+    o_we = 1;  o_waddr = k;  o_wdata = in[(y - 1 + k / 3) * w + (x - 1 + k % 3)];
+    ++k;  ++cycles;
+    if (k == 9) etat = DEMARRAGE;
+}
+}  // namespace
+
+extern "C" void cpu_step(int done, int rdata, int rstn, int* we, int* waddr, int* wdata, int* start, int* raddr, int* fin)
+{
+    if (debut) { std::cout << "[cpu_app] demarrage de l'application CPU (DPI-C)" << std::endl; debut = false; }
+
+    if (etat == ATTENTE_RESET && rstn) { etat = STABILISATION; compteur = 0; }
+    else if (etat == STABILISATION && ++compteur >= 20) {  // laisse les resets internes des FIFO se relacher
+        if (!charge_image()) { std::cerr << "image.txt illisible" << std::endl; termine(false); }
+        else { std::cout << "[cpu_app] reset termine, debut du calcul" << std::endl; etat = ECRITURE; k = 0; ecrit_pixel(); }
+    }
+    else if (etat == ECRITURE) ecrit_pixel();
+    else if (etat == DEMARRAGE)  { o_we = 0; o_start = 1; ++cycles; etat = ARRET_START; }      // impulsion de 1 cycle
+    else if (etat == ARRET_START) { o_start = 0; ++cycles; etat = ATTENTE_DONE; polls = 0; }   // 'done' precedent retombe
+    else if (etat == ATTENTE_DONE) {
+        if (done) { cyc_accel += polls + 2;  o_raddr = 0;  compteur = 0;  cycles += 3;  etat = LECTURE; }
+        else if (++polls > 2000) { std::cerr << "[cpu_app] ERREUR : done jamais leve (fenetre " << x << "," << y << ")" << std::endl; termine(false); }
+        else ++cycles;
+    }
+    else if (etat == LECTURE && ++compteur >= 3) {         // controleur D + RAM : 2 cycles de latence
+        out[(y - 1) * (w - 2) + (x - 1)] = rdata & 0xFF;
+        if (++x > w - 2) { x = 1; ++y; }                   // fenetre suivante
+        if (y > h - 2) termine(true);
+        else { etat = ECRITURE; k = 0; ecrit_pixel(); }
+    }
+    *we = o_we; *waddr = o_waddr; *wdata = o_wdata; *start = o_start; *raddr = o_raddr; *fin = o_fin;
 }
