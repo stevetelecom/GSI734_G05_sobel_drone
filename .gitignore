@@ -22,6 +22,10 @@ __pycache__/
 GUIDE_GROUPE.md
 readme_membre*.md
 
-# Resultats materiels a conserver dans le depot
+# Resultats a conserver dans le depot
 !data/resultat_hw.txt
 !data/hw.log
+!data/gpu.log
+
+# Telechargement brut Colab : les fichiers utiles sont copies dans data/ et images/
+resultats_gpu/
