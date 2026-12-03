@@ -14,8 +14,8 @@ cyc, cyc_tot = cherche("hw.log", "CYCLES_ACCEL"), cherche("hw.log", "CYCLES_TOTA
 t_hw, t_hw_tot = cyc / 300e6 * 1e6, cyc_tot / 300e6 * 1e6        # cycles / 300 MHz, en microsecondes
 g = lambda t: f"x{t_cpu / t:.2f}"
 
-# Modele de CPU : argument, sinon la machine Colab du notebook CPU
-cpu_nom = sys.argv[2] if len(sys.argv) > 2 else "AMD EPYC 7B12 (Colab, 2 vCPU)"
+# Modele de CPU : argument, sinon la machine Colab du notebook CPU soumis
+cpu_nom = sys.argv[2] if len(sys.argv) > 2 else "Intel Xeon @ 2.20 GHz (Colab, 2 vCPU)"
 # Modele de GPU : argument, sinon celui inscrit dans gpu.log par le noyau CUDA
 m = re.search(r"GPU\s+(.+?)\s+\|", open(os.path.join(d, "gpu.log")).read())
 gpu_nom = sys.argv[3] if len(sys.argv) > 3 else (m.group(1) + " (Colab)" if m else "GPU (Colab)")

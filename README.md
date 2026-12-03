@@ -44,7 +44,7 @@ source /chemin/vers/Vivado/2024.2/settings64.sh
 
 | Élément | Valeur utilisée |
 |---|---|
-| CPU Colab | AMD EPYC 7B12, 2 vCPU, 2,25 GHz base (fréquence non exposée par Colab) |
+| CPU Colab | Intel Xeon @ 2,20 GHz, 2 vCPU (certaines sessions Colab donnent un AMD EPYC 7B12 ; c'est la session du notebook soumis qui fait foi) |
 | g++ Colab | 13.3.0 |
 | Python Colab (notebook CPU) | 3.13.18 |
 | Python Colab (notebook GPU) | 3.13.16 |
@@ -172,6 +172,8 @@ Le notebook GPU compile aussi le CPU sur la même image et affiche `CPU vs GPU :
 
 > **Pourquoi le notebook GPU affiche aussi des résultats CPU ?** Choisir l'accélérateur « GPU T4 » dans Colab ne supprime pas le processeur : le GPU est ajouté au runtime. Le notebook GPU exécute donc volontairement le CPU C++ puis le noyau CUDA sur la même image, afin de comparer les deux et de prouver l'identité bit à bit. Le notebook CPU, lui, s'exécute avec l'accélérateur « Aucun (CPU) ».
 
+> **Remarque de l'enseignant.** Le GPU n'est invoqué que pendant l'exécution d'un noyau CUDA ; tout le reste du notebook (préparation de l'image, compilation du C++, mesure CPU) s'exécute sur le CPU. Il est donc possible de tout faire dans un seul notebook. Le groupe fournit les **deux notebooks exécutés** pour séparer clairement les plateformes et parce que le sujet demande le notebook CPU et le notebook GPU ; les deux ont été téléchargés depuis Colab après exécution complète.
+
 #### 4.3.1 Télécharger les résultats depuis Colab (si l'affichage des cellules ne fonctionne pas)
 
 Il arrive que Colab n'affiche pas les sorties et montre le message :
@@ -224,19 +226,19 @@ Voir `data/releve_temps.txt`. Valeurs de référence :
 
 | Plateforme | Matériel / modèle | Temps du noyau | Gain vs CPU |
 |---|---|---|---|
-| 1 - CPU (C++) | AMD EPYC 7B12 (Colab, 2 vCPU) | 15,15 µs | ×1 |
-| 2 - GPU (CUDA C++) | Tesla T4 (Colab) | 48,19 µs | ×0,31 |
-| 3 - Matériel (accélérateur seul) | simulation, 300 MHz | 609,61 µs (182 882 cycles) | ×0,02 |
-| 3 - Matériel (total écriture + calcul + lecture) | simulation, 300 MHz | 763,37 µs (229 010 cycles) | ×0,02 |
+| 1 - CPU (C++) | Intel Xeon @ 2,20 GHz (Colab, 2 vCPU) | 44,26 µs | ×1 |
+| 2 - GPU (CUDA C++) | Tesla T4 (Colab) | 48,19 µs | ×0,92 |
+| 3 - Matériel (accélérateur seul) | simulation, 300 MHz | 609,61 µs (182 882 cycles) | ×0,07 |
+| 3 - Matériel (total écriture + calcul + lecture) | simulation, 300 MHz | 763,37 µs (229 010 cycles) | ×0,06 |
 
-**Lecture critique.** Sur cette image 64×64 (3 844 pixels de sortie), le GPU est **plus lent que le CPU** (48,19 µs contre 15,15 µs, soit ×0,31). Ce n'est pas une erreur de mesure : le temps du noyau est dominé par le lancement du noyau et les transferts mémoire, et 3 844 pixels ne suffisent pas à saturer les 2 560 cœurs du Tesla T4. Le GPU devient intéressant sur de grandes images ou un flux vidéo. Le Tesla T4 est de plus un accélérateur de centre de données (70 W) qui ne représente pas la cible embarquée d'un drone. L'accélérateur matériel, déterministe et séquentiel (une convolution à la fois), est plus lent sur ce petit format mais reste la cible réaliste pour l'embarqué.
+**Lecture critique.** Sur cette image 64×64 (3 844 pixels de sortie), le GPU est **légèrement plus lent que le CPU** (48,19 µs contre 44,26 µs, soit ×0,92). Ce n'est pas une erreur de mesure : le temps du noyau est dominé par le lancement du noyau et les transferts mémoire, et 3 844 pixels ne suffisent pas à saturer les 2 560 cœurs du Tesla T4. Le GPU devient intéressant sur de grandes images ou un flux vidéo. Le Tesla T4 est de plus un accélérateur de centre de données (70 W) qui ne représente pas la cible embarquée d'un drone. L'accélérateur matériel, déterministe et séquentiel (une convolution à la fois), est plus lent sur ce petit format mais reste la cible réaliste pour l'embarqué.
 
 **Variabilité des mesures Colab.** Les temps dépendent de la session et de la charge de la machine :
 
-- CPU : 15,15 µs (notebook CPU), 18,85 µs (CPU mesuré dans la session GPU), et 151,95 µs lors d'une session très chargée (valeur aberrante, écartée) ;
+- CPU : 44,2644 µs (notebook CPU soumis, Intel Xeon), 31,2379 µs (CPU mesuré dans le notebook GPU soumis), 15,1462 µs (ancienne session AMD EPYC) et 151,95 µs lors d'une session très chargée (valeur aberrante, écartée) ;
 - GPU : 48,185 µs dans le notebook GPU soumis, 6,758 µs lors d'une autre session. Le notebook fait 100 répétitions après échauffement, mais l'ordonnancement Colab reste variable.
 
-Les valeurs officielles retenues sont celles des notebooks soumis : **CPU 15,15 µs** et **GPU 48,19 µs**. Le rapport doit mentionner cette variabilité et ne pas présenter un écart entre deux sessions comme un gain d'architecture.
+Les valeurs officielles retenues sont celles des notebooks soumis : **CPU 44,26 µs** et **GPU 48,19 µs**. Le rapport doit mentionner cette variabilité et ne pas présenter un écart entre deux sessions comme un gain d'architecture.
 
 ## 6. Détails des plateformes
 
